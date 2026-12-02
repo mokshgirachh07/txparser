@@ -1,3 +1,5 @@
+mod reader;
+
 use std::env;
 
 fn main(){
@@ -19,12 +21,13 @@ fn main(){
 
     println!("Decoded {} bytes", bytes.len());
 
-    if bytes.len() < 4 {
-        eprintln!("Too Short: needs at least 4 bytes for version");
-        std::process::exit(1);
+    let mut r = reader::Reader::new(&bytes);
 
+    match r.read_u32_le() {
+        Some(version) => println!("Version: {}", version),
+        None => {
+            eprintln!("Too Short: need 4 bytes for version");
+            std::process::exit(1);
+        }
     }
-
-    let version = u32::from_le_bytes(bytes[0..4].try_into().unwrap());
-    println!("Version: {}", version);
 }
