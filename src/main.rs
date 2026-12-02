@@ -23,11 +23,22 @@ fn main(){
 
     let mut r = reader::Reader::new(&bytes);
 
-    match r.read_u32_le() {
-        Some(version) => println!("Version: {}", version),
+    let version = match r.read_u32_le() {
+        Some(v) => v,
         None => {
-            eprintln!("Too Short: need 4 bytes for version");
+            eprintln!("Too short: need 4 bytes for the version");
             std::process::exit(1);
         }
-    }
+    };
+
+    let input_count = match r.read_varint() {
+        Some (n) => n,
+        None => {
+            eprintln!("Too short: could not read the input count");
+            std::process::exit(1);
+        }
+    };
+
+    println!("Version: {}", version);
+    println!("Number of Inputs: {}", input_count);
 }
