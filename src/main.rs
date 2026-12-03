@@ -1,7 +1,13 @@
 mod reader;
 mod tx;
 
+use reader::Reader;
 use std::env;
+
+fn fail(msg: &str) -> ! {
+    eprintln!("{}", msg);
+    std::process::exit(1);
+}
 
 fn main(){
     let args: Vec<String> = env::args().collect();
@@ -51,6 +57,33 @@ fn main(){
         }
     }
 
+    let output_count = match r.read_varint() {
+        Some(n) => n,
+        None => {
+            eprintln!("Too short: could not read the output count");
+            std::process::exit(1);
+        }
+    };
+
+    let mut outputs = Vec::new();
+    for i in 0..output_count {
+        match tx::parse_output(&mut r) {
+            Some(out) => outputs.push(out),
+            None => {
+                eprintln!("Could not read output {}", i);
+                std::process::exit(1);
+            }
+        }
+    }
+
+    let locktime = match r.read_u32_le() {
+        Some(v) => v,
+        None => {
+            eprintln!("Too short: could not read locktime");
+            std::process::exit(1);
+        }
+    };
+
     println!("Version: {}", version);
     println!("Number of inputs: {}", input_count);
     for (i, inp) in inputs.iter().enumerate() {
@@ -65,4 +98,25 @@ fn main(){
         );
         println!(" sequence: 0x{:08x}", inp.sequence);
     }
+
+    println!("Number of Outputs: {}", output_count);
+    for (i, out) in outputs.iter().enumerate() {
+        println!("Output {}:", i);
+        println!(
+            " value: {} sats ({} BTC)",
+            out.value,
+            tx::format_btc(out.value)
+        );
+        println!(
+            " scriptPubKey: {} bytes ({})",
+            out.script_pubkey.len(),
+            hex::encode(&out.script_pubkey)
+        );
+    }
+    println!("Locktime: {}", locktime);
+
+    if r.remaining() != 0 {
+        println!("Warning: {} unread bytes at the end", r.remaining());
+    }
+    
 }

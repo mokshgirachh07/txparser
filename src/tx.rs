@@ -30,3 +30,35 @@ pub fn parse_input(r: &mut Reader) -> Option<TxInput> {
         sequence,
     })
 }
+
+pub struct TxOutput {
+    pub value: u64,
+    pub script_pubkey: Vec<u8>,
+}
+
+pub fn parse_output(r: &mut Reader) -> Option<TxOutput> {
+    let value = r.read_u64_le()?;
+    let script_len = r.read_varint()? as usize;
+    let script_pubkey = r.read_bytes(script_len)?.to_vec();
+
+    Some(TxOutput {
+        value,
+        script_pubkey,
+    })
+}
+
+pub fn format_btc(sats: u64) -> String {
+    format!("{}.{:08}", sats / 100_000_000, sats % 100_000_000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_bts() {
+        assert_eq!(format_btc(50_000_000), "0.50000000");
+        assert_eq!(format_btc(1_000), "0.00001000");
+        assert_eq!(format_btc(150_000_000), "1.50000000");
+    }
+}

@@ -47,6 +47,10 @@ impl<'a> Reader<'a> {
             n => Some(n as u64),
         }
     }
+
+    pub fn remaining(&self) -> usize {
+        self.data.len() - self.pos
+    }
 }
 
 #[cfg(test)]
