@@ -1,4 +1,5 @@
 mod reader;
+mod tx;
 
 use std::env;
 
@@ -39,6 +40,29 @@ fn main(){
         }
     };
 
+    let mut inputs = Vec::new();
+    for i in 0..input_count {
+        match tx::parse_input(&mut r) {
+            Some(inp) => inputs.push(inp),
+            None => {
+                eprintln!("Could not read input {}", i);
+                std::process::exit(1);
+            }
+        }
+    }
+
     println!("Version: {}", version);
-    println!("Number of Inputs: {}", input_count);
+    println!("Number of inputs: {}", input_count);
+    for (i, inp) in inputs.iter().enumerate() {
+        println!("Input {}:", i);
+        println!(" prev txid: {}", inp.txid_hex());
+        println!(" vout: {}", inp.vout);
+        println!(
+            " scriptSig: {} bytes ({})",
+            inp.script_sig.len(),
+            hex::encode(&inp.script_sig)
+
+        );
+        println!(" sequence: 0x{:08x}", inp.sequence);
+    }
 }

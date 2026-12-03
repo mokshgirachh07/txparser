@@ -10,7 +10,7 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read_bytes(&mut self, n: usize) -> Option<&'a  [u8]> {
-        if self.pos + n > self.data.len() {
+        if n > self.data.len() - self.pos {
             return None;
         }
         let slice = &self.data[self.pos..self.pos + n];
