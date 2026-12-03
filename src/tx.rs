@@ -51,6 +51,16 @@ pub fn format_btc(sats: u64) -> String {
     format!("{}.{:08}", sats / 100_000_000, sats % 100_000_000)
 }
 
+pub fn parse_witness(r: &mut Reader) -> Option<Vec<Vec<u8>>> {
+    let item_count = r.read_varint()?;
+    let mut items = Vec::new();
+    for _ in 0..item_count {
+        let len = r.read_varint()? as usize;
+        items.push(r.read_bytes(len)?.to_vec());
+    }
+    Some(items)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

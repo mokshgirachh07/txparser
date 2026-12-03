@@ -38,13 +38,27 @@ fn main(){
         }
     };
 
-    let input_count = match r.read_varint() {
+    let mut input_count = match r.read_varint() {
         Some (n) => n,
-        None => {
-            eprintln!("Too short: could not read the input count");
-            std::process::exit(1);
-        }
+        None => fail("Too short: could not read the input count"),
+            
     };
+
+    let mut segwit = false;
+    if input_count == 0 {
+        let flag = match r.read_u8() {
+            Some(f) => f,
+            None => fail("Too short: cound not read the segwit flag"),
+        };
+        if flag != 1 {
+            fail("Invalid Transaction: zero inputs and Segwit flag is not 1");
+        }
+        segwit = true;
+        input_count = match r.read_varint() {
+            Some(n) => n,
+            None => fail("Too short: could not read the input count"),
+        };
+    }
 
     let mut inputs = Vec::new();
     for i in 0..input_count {
@@ -76,6 +90,16 @@ fn main(){
         }
     }
 
+    let mut witnesses = Vec::new();
+    if segwit {
+        for i in 0..input_count {
+            match tx::parse_witness(&mut r) {
+                Some(w) => witnesses.push(w),
+                None => fail(&format!("Could not read witness for input {}", i)),
+            }
+        }
+    }
+
     let locktime = match r.read_u32_le() {
         Some(v) => v,
         None => {
@@ -85,6 +109,7 @@ fn main(){
     };
 
     println!("Version: {}", version);
+    println!("Segwit: {}", if segwit { "yes" } else { "no" });
     println!("Number of inputs: {}", input_count);
     for (i, inp) in inputs.iter().enumerate() {
         println!("Input {}:", i);
@@ -97,6 +122,12 @@ fn main(){
 
         );
         println!(" sequence: 0x{:08x}", inp.sequence);
+
+        if segwit {
+            for (j, item) in witnesses[i].iter().enumerate() {
+                println!(" witness[{}]: {} bytes ({})", j, item.len(), hex::encode(item));
+            }
+        }
     }
 
     println!("Number of Outputs: {}", output_count);
