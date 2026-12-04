@@ -148,6 +148,7 @@ fn main(){
             out.script_pubkey.len(),
             hex::encode(&out.script_pubkey)
         );
+        println!(" type: {}", tx::script_type(&out.script_pubkey));
     }
     println!("Locktime: {}", locktime);
 
@@ -166,7 +167,7 @@ fn main(){
     println!("Size: {} bytes", total_size);
     println!("Weight: {}", weight);
     println!("vsize: {}", vsize);
-    
+
     if r.remaining() != 0 {
         println!("Warning: {} unread bytes at the end", r.remaining());
     }

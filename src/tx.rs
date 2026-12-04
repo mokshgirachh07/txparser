@@ -73,6 +73,24 @@ pub fn hash_to_hex(data: &[u8]) -> String {
     hex::encode(h)
 }
 
+pub fn script_type(s: &[u8]) -> &'static str {
+    if s.len() == 25 && s[0] == 0x76 && s[1] == 0xa9 && s[2] == 0x14 && s[23] == 0x88 && s[24] == 0xac {
+        "P2PKH"
+    } else if s.len() == 23 && s[0] == 0xa9 && s[1] == 0x14 && s[22] == 0x87 {
+        "P2SH"
+    } else if s.len() == 22 && s[0] == 0x00 && s[1] == 0x14 {
+        "P2WPKH"
+    } else if s.len() == 34 && s[0] == 0x00 && s[1] == 0x20 {
+        "P2WSH"
+    } else if s.len() == 34 && s[0] == 0x51 && s[1] == 0x20 {
+        "P2TR"
+    } else if !s.is_empty() && s[0] == 0x6a {
+        "OP_RETURN"
+    } else {
+        "Unknown"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,5 +108,24 @@ mod tests {
             hex::encode(double_sha256(b"hello")),
             "9595c9df90075148eb06860365df33584b75bff782a510c6cd4883a419833d50"
         );
+    }
+
+        #[test]
+    fn detects_script_types() {
+        let mut p2pkh = vec![0x76, 0xa9, 0x14];
+        p2pkh.extend_from_slice(&[0x11; 20]);
+        p2pkh.extend_from_slice(&[0x88, 0xac]);
+        assert_eq!(script_type(&p2pkh), "P2PKH");
+
+        let mut p2wpkh = vec![0x00, 0x14];
+        p2wpkh.extend_from_slice(&[0x22; 20]);
+        assert_eq!(script_type(&p2wpkh), "P2WPKH");
+
+        let mut p2tr = vec![0x51, 0x20];
+        p2tr.extend_from_slice(&[0x33; 32]);
+        assert_eq!(script_type(&p2tr), "P2TR");
+
+        assert_eq!(script_type(&[0x6a, 0x01, 0x02]), "OP_RETURN");
+        assert_eq!(script_type(&[]), "Unknown");
     }
 }
