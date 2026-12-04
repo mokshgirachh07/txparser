@@ -1,4 +1,5 @@
 use crate::reader::Reader;
+use sha2::{Digest, Sha256};
 
 pub struct TxInput {
     pub prev_txid: Vec<u8>,
@@ -61,6 +62,17 @@ pub fn parse_witness(r: &mut Reader) -> Option<Vec<Vec<u8>>> {
     Some(items)
 }
 
+pub fn double_sha256(data: &[u8]) -> Vec<u8> {
+    let first = Sha256::digest(data);
+    Sha256::digest(first).to_vec()
+}
+
+pub fn hash_to_hex(data: &[u8]) -> String {
+    let mut h = double_sha256(data);
+    h.reverse();
+    hex::encode(h)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +82,13 @@ mod tests {
         assert_eq!(format_btc(50_000_000), "0.50000000");
         assert_eq!(format_btc(1_000), "0.00001000");
         assert_eq!(format_btc(150_000_000), "1.50000000");
+    }
+
+    #[test]
+    fn double_sha256_of_hello() {
+        assert_eq!(
+            hex::encode(double_sha256(b"hello")),
+            "9595c9df90075148eb06860365df33584b75bff782a510c6cd4883a419833d50"
+        );
     }
 }

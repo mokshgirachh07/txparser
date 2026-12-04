@@ -38,6 +38,8 @@ fn main(){
         }
     };
 
+    let count_start = r.position();
+
     let mut input_count = match r.read_varint() {
         Some (n) => n,
         None => fail("Too short: could not read the input count"),
@@ -45,6 +47,7 @@ fn main(){
     };
 
     let mut segwit = false;
+    let mut body_start = count_start;
     if input_count == 0 {
         let flag = match r.read_u8() {
             Some(f) => f,
@@ -54,6 +57,7 @@ fn main(){
             fail("Invalid Transaction: zero inputs and Segwit flag is not 1");
         }
         segwit = true;
+        body_start = r.position();
         input_count = match r.read_varint() {
             Some(n) => n,
             None => fail("Too short: could not read the input count"),
@@ -90,6 +94,7 @@ fn main(){
         }
     }
 
+    let body_end = r.position();
     let mut witnesses = Vec::new();
     if segwit {
         for i in 0..input_count {
@@ -146,6 +151,22 @@ fn main(){
     }
     println!("Locktime: {}", locktime);
 
+    let mut base_bytes = Vec::new();
+    base_bytes.extend_from_slice(&bytes[0..4]);
+    base_bytes.extend_from_slice(&bytes[body_start..body_end]);
+    base_bytes.extend_from_slice(&bytes[bytes.len() - 4..]);
+
+    let total_size = bytes.len();
+    let base_size = base_bytes.len();
+    let weight = base_size * 3 + total_size;
+    let vsize = (weight + 3) / 4;
+
+    println!("txid: {}", tx::hash_to_hex(&base_bytes));
+    println!("wtxid: {}", tx::hash_to_hex(&bytes));
+    println!("Size: {} bytes", total_size);
+    println!("Weight: {}", weight);
+    println!("vsize: {}", vsize);
+    
     if r.remaining() != 0 {
         println!("Warning: {} unread bytes at the end", r.remaining());
     }

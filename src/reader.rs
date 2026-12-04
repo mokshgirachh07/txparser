@@ -51,6 +51,10 @@ impl<'a> Reader<'a> {
     pub fn remaining(&self) -> usize {
         self.data.len() - self.pos
     }
+
+    pub fn position(&self) -> usize {
+        self.pos
+    }
 }
 
 #[cfg(test)]
