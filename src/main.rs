@@ -1,7 +1,7 @@
 mod reader;
 mod tx;
 
-use reader::Reader;
+use reader::{ParseError, Reader};
 use std::env;
 
 fn fail(msg: &str) -> ! {
@@ -9,112 +9,70 @@ fn fail(msg: &str) -> ! {
     std::process::exit(1);
 }
 
-fn main(){
+fn main() {
     let args: Vec<String> = env::args().collect();
-    
     if args.len() < 2 {
-        eprintln!("Usage: txparse <raw_tx_hex>");
-        std::process::exit(1);
+        fail("Usage: txparse <raw_tx_hex>");
     }
 
     let bytes = match hex::decode(&args[1]) {
         Ok(b) => b,
-        Err(e) => {
-            eprintln!("invalid hex: {}", e);
-            std::process::exit(1);
-        }
-
+        Err(e) => fail(&format!("Invalid hex: {}", e)),
     };
 
     println!("Decoded {} bytes", bytes.len());
 
-    let mut r = reader::Reader::new(&bytes);
+    if let Err(e) = run(&bytes) {
+        fail(&format!("Error: {}", e));
+    }
+}
 
-    let version = match r.read_u32_le() {
-        Some(v) => v,
-        None => {
-            eprintln!("Too short: need 4 bytes for the version");
-            std::process::exit(1);
-        }
-    };
+fn run(bytes: &[u8]) -> Result<(), ParseError> {
+    let mut r = Reader::new(bytes);
+
+    let version = r.read_u32_le()?;
 
     let count_start = r.position();
-
-    let mut input_count = match r.read_varint() {
-        Some (n) => n,
-        None => fail("Too short: could not read the input count"),
-            
-    };
+    let mut input_count = r.read_varint()?;
 
     let mut segwit = false;
     let mut body_start = count_start;
+
     if input_count == 0 {
-        let flag = match r.read_u8() {
-            Some(f) => f,
-            None => fail("Too short: cound not read the segwit flag"),
-        };
+        let flag = r.read_u8()?;
         if flag != 1 {
-            fail("Invalid Transaction: zero inputs and Segwit flag is not 1");
+            return Err(ParseError::InvalidSegwitFlag(flag));
         }
         segwit = true;
         body_start = r.position();
-        input_count = match r.read_varint() {
-            Some(n) => n,
-            None => fail("Too short: could not read the input count"),
-        };
+        input_count = r.read_varint()?;
     }
 
     let mut inputs = Vec::new();
-    for i in 0..input_count {
-        match tx::parse_input(&mut r) {
-            Some(inp) => inputs.push(inp),
-            None => {
-                eprintln!("Could not read input {}", i);
-                std::process::exit(1);
-            }
-        }
+    for _ in 0..input_count {
+        inputs.push(tx::parse_input(&mut r)?);
     }
 
-    let output_count = match r.read_varint() {
-        Some(n) => n,
-        None => {
-            eprintln!("Too short: could not read the output count");
-            std::process::exit(1);
-        }
-    };
-
+    let output_count = r.read_varint()?;
     let mut outputs = Vec::new();
-    for i in 0..output_count {
-        match tx::parse_output(&mut r) {
-            Some(out) => outputs.push(out),
-            None => {
-                eprintln!("Could not read output {}", i);
-                std::process::exit(1);
-            }
-        }
+    for _ in 0..output_count {
+        outputs.push(tx::parse_output(&mut r)?);
     }
 
     let body_end = r.position();
+
     let mut witnesses = Vec::new();
     if segwit {
-        for i in 0..input_count {
-            match tx::parse_witness(&mut r) {
-                Some(w) => witnesses.push(w),
-                None => fail(&format!("Could not read witness for input {}", i)),
-            }
+        for _ in 0..input_count {
+            witnesses.push(tx::parse_witness(&mut r)?);
         }
     }
 
-    let locktime = match r.read_u32_le() {
-        Some(v) => v,
-        None => {
-            eprintln!("Too short: could not read locktime");
-            std::process::exit(1);
-        }
-    };
+    let locktime = r.read_u32_le()?;
 
     println!("Version: {}", version);
-    println!("Segwit: {}", if segwit { "yes" } else { "no" });
+    println!("SegWit: {}", if segwit { "yes" } else { "no" });
+
     println!("Number of inputs: {}", input_count);
     for (i, inp) in inputs.iter().enumerate() {
         println!("Input {}:", i);
@@ -124,10 +82,8 @@ fn main(){
             " scriptSig: {} bytes ({})",
             inp.script_sig.len(),
             hex::encode(&inp.script_sig)
-
         );
         println!(" sequence: 0x{:08x}", inp.sequence);
-
         if segwit {
             for (j, item) in witnesses[i].iter().enumerate() {
                 println!(" witness[{}]: {} bytes ({})", j, item.len(), hex::encode(item));
@@ -135,7 +91,7 @@ fn main(){
         }
     }
 
-    println!("Number of Outputs: {}", output_count);
+    println!("Number of outputs: {}", output_count);
     for (i, out) in outputs.iter().enumerate() {
         println!("Output {}:", i);
         println!(
@@ -150,6 +106,7 @@ fn main(){
         );
         println!(" type: {}", tx::script_type(&out.script_pubkey));
     }
+
     println!("Locktime: {}", locktime);
 
     let mut base_bytes = Vec::new();
@@ -163,7 +120,7 @@ fn main(){
     let vsize = (weight + 3) / 4;
 
     println!("txid: {}", tx::hash_to_hex(&base_bytes));
-    println!("wtxid: {}", tx::hash_to_hex(&bytes));
+    println!("wtxid: {}", tx::hash_to_hex(bytes));
     println!("Size: {} bytes", total_size);
     println!("Weight: {}", weight);
     println!("vsize: {}", vsize);
@@ -171,5 +128,6 @@ fn main(){
     if r.remaining() != 0 {
         println!("Warning: {} unread bytes at the end", r.remaining());
     }
-    
+
+    Ok(())
 }

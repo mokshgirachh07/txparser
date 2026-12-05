@@ -1,5 +1,5 @@
-use crate::reader::Reader;
 use sha2::{Digest, Sha256};
+use crate::reader::{ParseError, Reader};
 
 pub struct TxInput {
     pub prev_txid: Vec<u8>,
@@ -17,14 +17,14 @@ impl TxInput {
     }
 }
 
-pub fn parse_input(r: &mut Reader) -> Option<TxInput> {
+pub fn parse_input(r: &mut Reader) -> Result<TxInput, ParseError> {
     let prev_txid = r.read_bytes(32)?.to_vec();
     let vout = r.read_u32_le()?;
     let script_len = r.read_varint()? as usize;
     let script_sig = r.read_bytes(script_len)?.to_vec();
     let sequence = r.read_u32_le()?;
 
-    Some(TxInput {
+    Ok(TxInput {
         prev_txid,
         vout,
         script_sig,
@@ -37,12 +37,12 @@ pub struct TxOutput {
     pub script_pubkey: Vec<u8>,
 }
 
-pub fn parse_output(r: &mut Reader) -> Option<TxOutput> {
+pub fn parse_output(r: &mut Reader) -> Result<TxOutput, ParseError> {
     let value = r.read_u64_le()?;
     let script_len = r.read_varint()? as usize;
     let script_pubkey = r.read_bytes(script_len)?.to_vec();
 
-    Some(TxOutput {
+    Ok(TxOutput {
         value,
         script_pubkey,
     })
@@ -52,14 +52,14 @@ pub fn format_btc(sats: u64) -> String {
     format!("{}.{:08}", sats / 100_000_000, sats % 100_000_000)
 }
 
-pub fn parse_witness(r: &mut Reader) -> Option<Vec<Vec<u8>>> {
+pub fn parse_witness(r: &mut Reader) -> Result<Vec<Vec<u8>>, ParseError> {
     let item_count = r.read_varint()?;
     let mut items = Vec::new();
     for _ in 0..item_count {
         let len = r.read_varint()? as usize;
         items.push(r.read_bytes(len)?.to_vec());
     }
-    Some(items)
+    Ok(items)
 }
 
 pub fn double_sha256(data: &[u8]) -> Vec<u8> {
